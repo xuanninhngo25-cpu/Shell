@@ -45,6 +45,7 @@ Documentation
 ------------------
 Browse the [online documentation here.](https://nilesoft.org/docs)
 
+[<img src="https://devin.ai/assets/deepwiki-badge.png" alt="Ask DeepWiki.com" height="20"/>](https://deepwiki.com/moudey/Shell)
 
 Download
 ------------------
@@ -70,4 +71,5 @@ If you really love Shell and would like to see it continue to improve.
 
 [![Paypal](https://img.shields.io/badge/Donate-PayPal-blue.svg)](https://www.paypal.me/nilesoft)
 [![BuyMeACoffee](https://img.shields.io/badge/Donate-BuyMeACoffee-yellow.svg)](https://www.buymeacoffee.com/moudey)
+
 

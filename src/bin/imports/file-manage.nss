@@ -2,9 +2,9 @@
 {
 	menu(separator="after" title=title.copy_path image=icon.copy_path)
 	{
-		item(where=sel.count > 1 title='Copy (@sel.count) items selected' cmd=command.copy(sel(false, "\n")))
+		item(where=sel.count > 1 title=loc.copy_multiple_paths cmd=command.copy(sel(false, "\n")))
 		item(mode="single" title=@sel.path tip=sel.path cmd=command.copy(sel.path))
-		item(mode="single" type='file' separator="before" find='.lnk' title='open file location')
+		item(mode="single" type='file' separator="before" where=length(sel.lnk)>0 title=sel.lnk cmd=command.copy(sel.lnk))
 		separator
 		item(mode="single" where=@sel.parent.len>3 title=sel.parent cmd=@command.copy(sel.parent))
 		separator
@@ -18,9 +18,9 @@
 
 	menu(separator="after" image=\uE290 title=title.select)
 	{
-		item(title="All" image=icon.select_all cmd=command.select_all)
-		item(title="Invert" image=icon.invert_selection cmd=command.invert_selection)
-		item(title="None" image=icon.select_none cmd=command.select_none)
+		item(title=loc.all image=icon.select_all cmd=command.select_all)
+		item(title=loc.invert image=icon.invert_selection cmd=command.invert_selection)
+		item(title=loc.none image=icon.select_none cmd=command.select_none)
 	}
 
 	item(type='file|dir|back.dir|drive' title=loc.take_ownership image=[\uE194,#f00] admin
@@ -52,7 +52,7 @@
 		item(title=loc.accessed keys=io.dt.accessed(sel.path, 'y/m/d') cmd=io.dt.accessed(sel.path,2000,1,1) vis=label)
 	}
 
-	menu(mode="single" type='file' find='.dll|.ocx' separator="before" title=loc.register_erver image=\uea86)
+	menu(mode="single" type='file' find='.dll|.ocx' separator="before" title=loc.register_server image=\uea86)
 	{
 		item(title=loc.register admin cmd='regsvr32.exe' args='@sel.path.quote' invoke="multiple")
 		item(title=loc.unregister admin cmd='regsvr32.exe' args='/u @sel.path.quote' invoke="multiple")
