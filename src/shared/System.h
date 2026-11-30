@@ -888,74 +888,58 @@ namespace Nilesoft
 
 	class Timer
 	{
-		using _system_clock = std::chrono::time_point<std::chrono::system_clock>;
-
 	public:
-		_system_clock start()
+		int64_t start()
 		{
-			_startTime = std::chrono::system_clock::now();
+			LARGE_INTEGER li{};
+			::QueryPerformanceCounter(&li);
+			_startTime = li.QuadPart;
 			_running = true;
 			return _startTime;
 		}
 
-		_system_clock stop()
+		int64_t stop()
 		{
-			_endTime = std::chrono::system_clock::now();
+			LARGE_INTEGER li{};
+			::QueryPerformanceCounter(&li);
+			_endTime = li.QuadPart;
 			_running = false;
 			return _endTime;
 		}
-		
-		intptr_t elapsed()
+
+		intptr_t elapsed_nanoseconds()
 		{
-			std::chrono::time_point<std::chrono::system_clock> endTime;
-
-			if(_running)
-			{
-				endTime = std::chrono::system_clock::now();
-			}
-			else
-			{
-				endTime = _endTime;
-			}
-
-			return (intptr_t)std::chrono::duration_cast<std::chrono::milliseconds>(endTime - _startTime).count();
+			LARGE_INTEGER freq{}, now{};
+			::QueryPerformanceFrequency(&freq);
+			if (_running) ::QueryPerformanceCounter(&now);
+			else now.QuadPart = _endTime;
+			return (intptr_t)(((now.QuadPart - _startTime) * 1000000000LL) / freq.QuadPart);
 		}
 
 		intptr_t elapsed_microseconds()
 		{
-			std::chrono::time_point<std::chrono::system_clock> endTime;
-			if(_running)
-				endTime = std::chrono::system_clock::now();
-			else
-				endTime = _endTime;
-			return (intptr_t)std::chrono::duration_cast<std::chrono::microseconds>(endTime - _startTime).count();
+			return elapsed_nanoseconds() / 1000;
 		}
 
 		intptr_t elapsed_milliseconds()
 		{
-			std::chrono::time_point<std::chrono::system_clock> endTime;
+			return elapsed_nanoseconds() / 1000000;
+		}
 
-			if(_running)
-				endTime = std::chrono::system_clock::now();
-			else
-				endTime = _endTime;
-			return (intptr_t)std::chrono::duration_cast<std::chrono::milliseconds>(endTime - _startTime).count();
+		intptr_t elapsed()
+		{
+			return elapsed_milliseconds();
 		}
 
 		intptr_t elapsed_seconds()
 		{
-			return elapsed() / 1000;
+			return elapsed_milliseconds() / 1000;
 		}
 
 		intptr_t elapsed_minutes()
 		{
 			return elapsed_seconds() / 60;
 		}
-
-		/*static intptr_t now()
-		{
-			return static_cast<intptr_t>(_Xtime_get_ticks());
-		}*/
 
 		static intptr_t TickCount()
 		{
@@ -967,11 +951,10 @@ namespace Nilesoft
 		}
 
 	private:
-		_system_clock _startTime;
-		_system_clock _endTime;
+		int64_t _startTime = 0;
+		int64_t _endTime = 0;
 		bool _running = false;
 	};
-
 	/*class GC
 	{
 	protected:

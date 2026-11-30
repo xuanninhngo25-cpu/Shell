@@ -3,6 +3,9 @@
 #include "Include/Theme.h"
 #include "Include/ContextMenu.h"
 #include "Include/stb_image_write.h"
+#include <gdiplus.h>
+#pragma comment(lib, "gdiplus.lib")
+
 
 using namespace Nilesoft::Diagnostics;
 #include <mutex>
@@ -5116,13 +5119,13 @@ namespace Nilesoft
 			}
 		}
 
-		bool ContextMenu::draw_layer(WND *wnd, SIZE size, int margin)
+		bool ContextMenu::draw_layer(WND* wnd, SIZE size, int margin)
 		{
 			//Gradients - box, linear and radial
-			if(!wnd || !wnd->ctx)
+			if (!wnd || !wnd->ctx)
 				return false;
 
-			if(wnd->layer.hbitmap)
+			if (wnd->layer.hbitmap)
 			{
 				::DeleteObject(wnd->layer.hbitmap);
 				wnd->layer.hbitmap = nullptr;
@@ -5142,7 +5145,7 @@ namespace Nilesoft
 
 			bool need_clear = _theme.background.effect > 0;
 
-			if(_theme.shadow.enabled)
+			if (_theme.shadow.enabled)
 			{
 				uint8_t shadow_opacity = _theme.shadow.color.a;
 				Rect shadow_rect = { 0, 0, size.cx, size.cy };
@@ -5168,14 +5171,14 @@ namespace Nilesoft
 
 				sz += _theme.shadow.offset;
 
-				for(uint8_t i = 0; i < sz + 1; i++)
+				for (uint8_t i = 0; i < sz + 1; i++)
 				{
 					auto b = szborder + i;
 					pluto.rect((x + _theme.shadow.offset) - b,
-							   (y + _theme.shadow.offset) - b + _theme.shadow.offset,
-							   w + (b * 2) - _theme.shadow.offset - _theme.shadow.offset,
-							   h + (b * 2) - _theme.shadow.offset - _theme.shadow.offset,
-							   radius + (b / static_cast<double>(2)))
+						(y + _theme.shadow.offset) - b + _theme.shadow.offset,
+						w + (b * 2) - _theme.shadow.offset - _theme.shadow.offset,
+						h + (b * 2) - _theme.shadow.offset - _theme.shadow.offset,
+						radius + (b / static_cast<double>(2)))
 						.fill(clr, o);
 				}
 
@@ -5186,12 +5189,12 @@ namespace Nilesoft
 			Rect back_rect = { margin + szborder , margin + szborder,
 				wnd->width - szborder2, wnd->height - szborder2 };
 
-			if(_theme.background.effect == 0)
+			if (_theme.background.effect == 0)
 			{
 				auto xb = (szborder % 2) == 0 ? 0.0 : 0.5;
 				xb += (szborder / 2.0);
 				pluto.rect(margin + xb, margin + xb,
-						   back.cx - xb - xb, back.cy - xb - xb, radius)
+					back.cx - xb - xb, back.cy - xb - xb, radius)
 					//.fill(0x00ff00, theme->background.color.a, true)
 					.fill(_theme.background.color.to_RGB(), _theme.background.color.a, true)
 					.stroke_width(szborder)
@@ -5199,17 +5202,17 @@ namespace Nilesoft
 			}
 			else
 			{
-				if(szborder > 0 && _theme.border.color.a > 0)
+				if (szborder > 0 && _theme.border.color.a > 0)
 				{
 					need_clear = true;// theme->border.color.a < 0xFF;
 					pluto.rect(border_rect.left, border_rect.top, border_rect.right, border_rect.bottom, radius == 0 ? 0 : radius + szborder)
 						.fill(_theme.border.color.to_RGB(), _theme.border.color.a);
 				}
 
-				if(need_clear)
+				if (need_clear)
 					pluto.rect(back_rect.left, back_rect.top, back_rect.right, back_rect.bottom, radius).clear();
 
-				if(_theme.background.opacity > 0)
+				if (_theme.background.opacity > 0)
 				{
 					pluto.save();
 					pluto.rect(back_rect.left, back_rect.top, back_rect.right, back_rect.bottom, radius)
@@ -5218,63 +5221,145 @@ namespace Nilesoft
 						.fill(_theme.background.color.to_RGB(), _theme.background.opacity, true);
 					pluto.restore();
 				}
+
+				if (_theme.gradient.enabled)
+				{
+					auto to_size = [](double value, double size) ->double { return value * size / 100; };
+					bool render = false;
+					Gradient gradient;
+
+					auto fxx = szborder;
+					auto fyy = margin + szborder;
+
+					w = back_rect.right;
+					h = back_rect.bottom;
+
+					if (_theme.gradient.linear[0] == 1.0)
+					{
+						double x1 = to_size(_theme.gradient.linear[1], w);
+						double y1 = to_size(_theme.gradient.linear[2], h);
+						double x2 = to_size(_theme.gradient.linear[3], w);
+						double y2 = to_size(_theme.gradient.linear[4], h);
+
+						if (x1 > 0) x1 += fxx * 2;
+						if (x2 > 0) x2 += fxx * 2;
+
+						if (y1 > 0) y1 += fyy * 2;
+						if (y2 > 0) y2 += fyy * 2;
+
+						render = x1 != 0.0 || y1 != 0.0 || x2 != 0.0 || y2 != 0.0;
+						if (render)
+							gradient.create_linear(x1, y1, x2, y2);
+					}
+					else if (_theme.gradient.radial[0] == 1.0)
+					{
+						double cx = to_size(_theme.gradient.radial[1], w / 2 + fxx);
+						double cy = to_size(_theme.gradient.radial[2], h / 2 + fyy);
+						double r = to_size(_theme.gradient.radial[3], ((h >= w ? w : h) / 2));
+						double fx = to_size(_theme.gradient.radial[4], w / 2 + fxx);
+						double fy = to_size(_theme.gradient.radial[5], h / 2 + fyy);
+
+						render = cx != 0.0 || cy != 0.0 || r != 0.0 || fx != 0.0 || fy != 0.0;
+						if (render)
+							gradient.create_radial(cx, cy, r, fx, fy, 0);
+					}
+
+					if (render)
+					{
+						for (auto& s : _theme.gradient.stpos)
+							gradient.add_stop(s.offset, s.color.to_RGB(), s.color.a);
+
+						pluto.rect(back_rect.left, back_rect.top, w, h, radius).fill(gradient);
+					}
+				}
+
+				wnd->layer.hbitmap = pluto.tobitmap();
+
+				if (wnd->layer.hbitmap && !_theme.background.image.empty())
+				{
+					static ULONG_PTR gdiplusToken = 0;
+					if (gdiplusToken == 0)
+					{
+						Gdiplus::GdiplusStartupInput gdiplusStartupInput;
+						Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusStartupInput, nullptr);
+					}
+
+					Gdiplus::Bitmap bgImg(_theme.background.image.c_str());
+					if (bgImg.GetLastStatus() == Gdiplus::Ok && bgImg.GetWidth() > 0 && bgImg.GetHeight() > 0)
+					{
+int img_w = back_rect.right;
+int img_h = back_rect.bottom;
+						int img_rad = (int)radius;
+
+						Gdiplus::Bitmap buffer(img_w, img_h, PixelFormat32bppPARGB);
+						Gdiplus::Graphics g(&buffer);
+						g.SetSmoothingMode(Gdiplus::SmoothingModeHighQuality);
+						g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+
+						Gdiplus::GraphicsPath path;
+						if (img_rad > 0)
+						{
+							int d = img_rad * 2;
+							path.AddArc(0, 0, d, d, 180, 90);
+							path.AddArc(img_w - d, 0, d, d, 270, 90);
+							path.AddArc(img_w - d, img_h - d, d, d, 0, 90);
+							path.AddArc(0, img_h - d, d, d, 90, 90);
+							path.CloseFigure();
+							g.SetClip(&path);
+						}
+
+						double scaleX = (double)img_w / bgImg.GetWidth();
+						double scaleY = (double)img_h / bgImg.GetHeight();
+						double scale = (scaleX > scaleY) ? scaleX : scaleY;
+						int drawW = (int)(bgImg.GetWidth() * scale);
+						int drawH = (int)(bgImg.GetHeight() * scale);
+						int drawX = (img_w - drawW) / 2;
+						int drawY = (img_h - drawH) / 2;
+
+						g.DrawImage(&bgImg, drawX, drawY, drawW, drawH);
+
+						Gdiplus::BitmapData bmpData{};
+						Gdiplus::Rect lockRect(0, 0, img_w, img_h);
+						if (buffer.LockBits(&lockRect, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &bmpData) == Gdiplus::Ok)
+						{
+							BITMAP dstBmp{};
+							if (Bitmap::Info(wnd->layer.hbitmap, dstBmp) && dstBmp.bmBits)
+							{
+								uint8_t* dstBase = (uint8_t*)dstBmp.bmBits;
+								uint8_t* srcBase = (uint8_t*)bmpData.Scan0;
+								int dstStride = dstBmp.bmWidth * 4;
+
+								for (int iy = 0; iy < img_h; iy++)
+								{
+									int dy = back_rect.top + iy;
+									if (dy < 0 || dy >= dstBmp.bmHeight) continue;
+									uint8_t* dRow = dstBase + dy * dstStride + back_rect.left * 4;
+									uint8_t* sRow = srcBase + iy * bmpData.Stride;
+									for (int ix = 0; ix < img_w; ix++)
+									{
+										int dx = back_rect.left + ix;
+										if (dx < 0 || dx >= dstBmp.bmWidth) continue;
+										uint8_t sa = sRow[ix * 4 + 3];
+										if (sa > 0)
+										{
+											dRow[ix * 4 + 0] = sRow[ix * 4 + 0];
+											dRow[ix * 4 + 1] = sRow[ix * 4 + 1];
+											dRow[ix * 4 + 2] = sRow[ix * 4 + 2];
+											dRow[ix * 4 + 3] = sa;
+										}
+									}
+								}
+							}
+							buffer.UnlockBits(&bmpData);
+						}
+					}
+				}
+
+				return wnd->layer.hbitmap;
 			}
-
-			if(_theme.gradient.enabled)
-			{
-				auto to_size = [](double value, double size) ->double { return value * size / 100; };
-				bool render = false;
-				Gradient gradient;
-
-				auto fxx = szborder;
-				auto fyy = margin + szborder;
-
-				w = back_rect.right;
-				h = back_rect.bottom;
-
-				if(_theme.gradient.linear[0] == 1.0)
-				{
-					double x1 = to_size(_theme.gradient.linear[1], w);
-					double y1 = to_size(_theme.gradient.linear[2], h);
-					double x2 = to_size(_theme.gradient.linear[3], w);
-					double y2 = to_size(_theme.gradient.linear[4], h);
-
-					if(x1 > 0) x1 += fxx * 2;
-					if(x2 > 0) x2 += fxx * 2;
-
-					if(y1 > 0) y1 += fyy * 2;
-					if(y2 > 0) y2 += fyy * 2;
-					
-					render = x1 != 0.0 || y1 != 0.0 || x2 != 0.0 || y2 != 0.0;
-					if(render)
-						gradient.create_linear(x1, y1, x2, y2);
-				}
-				else if(_theme.gradient.radial[0] == 1.0)
-				{
-					double cx = to_size(_theme.gradient.radial[1], w / 2 + fxx);
-					double cy = to_size(_theme.gradient.radial[2], h / 2 + fyy);
-					double r  = to_size(_theme.gradient.radial[3], ((h >= w ? w : h) / 2));
-					double fx = to_size(_theme.gradient.radial[4], w / 2 + fxx);
-					double fy = to_size(_theme.gradient.radial[5], h / 2 + fyy);
-
-					render = cx != 0.0 || cy != 0.0 || r != 0.0 || fx != 0.0 || fy != 0.0;
-					if(render)
-						gradient.create_radial(cx, cy, r, fx, fy, 0);
-				}
-
-				if(render)
-				{
-					for(auto &s : _theme.gradient.stpos)
-						gradient.add_stop(s.offset, s.color.to_RGB(), s.color.a);
-					
-					pluto.rect(back_rect.left, back_rect.top, w, h, radius).fill(gradient);
-				}
-			}
-
-			wnd->layer.hbitmap = pluto.tobitmap();
 			return wnd->layer.hbitmap;
-		}
 
+		}
 		void ContextMenu::UpdateLayered(WND *wnd, bool update_blurry)
 		{
 			if(!wnd) return;
